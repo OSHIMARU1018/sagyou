@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Focus Room — 一緒に作業しよう</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d0f14;
+      --surface: #161820;
+      --surface2: #1e2029;
+      --border: rgba(255,255,255,0.07);
+      --text: #e8e6e0;
+      --muted: #7a7870;
+      --accent: #c9a96e;
+      --accent2: #7eb8a4;
+      --accent3: #a07eb8;
+      --rain: #4a8fa8;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      overflow: hidden;
+    }
+
+    #app {
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .bg-orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(80px);
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.12;
+    }
+    .orb1 { width: 500px; height: 500px; background: var(--accent3); top: -150px; right: -100px; animation: drift1 14s ease-in-out infinite; }
+    .orb2 { width: 350px; height: 350px; background: var(--rain); bottom: -80px; left: 5%; animation: drift2 10s ease-in-out infinite; }
+    .orb3 { width: 250px; height: 250px; background: var(--accent); bottom: 20%; right: 25%; animation: drift1 18s ease-in-out infinite reverse; opacity: 0.06; }
+
+    @keyframes drift1 { 0%,100%{transform:translate(0,0)} 50%{transform:translate(-25px,25px)} }
+    @keyframes drift2 { 0%,100%{transform:translate(0,0)} 50%{transform:translate(20px,-20px)} }
+
+    .noise {
+      position: absolute; inset: 0; pointer-events: none; z-index: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+    }
+
+    /* ── Header ── */
+    .header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 18px 32px;
+      border-bottom: 1px solid var(--border);
+      position: relative; z-index: 2;
+      flex-shrink: 0;
+    }
+    .logo { font-family: 'Space Mono', monospace; font-size: 13px; color: var(--accent); letter-spacing: 0.12em; }
+    .logo span { opacity: 0.5; margin-right: 6px; }
+    .live-badge { display: flex; align-items: center; gap: 6px; }
+    .status-dot { width: 7px; height: 7px; background: var(--accent2); border-radius: 50%; animation: pulse 2s ease-in-out infinite; }
+    .live-text { font-size: 12px; color: var(--accent2); letter-spacing: 0.06em; }
+    .header-right { display: flex; align-items: center; gap: 20px; }
+    .date-label { font-size: 12px; color: var(--muted); }
+
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+    /* ── Layout ── */
+    .main {
+      display: flex; flex: 1; overflow: hidden;
+      position: relative; z-index: 1;
+    }
+
+    .center-panel { flex: 1; display: flex; flex-direction: column; gap: 16px; padding: 24px; overflow-y: auto; }
+    .right-panel { width: 240px; border-left: 1px solid var(--border); display: flex; flex-direction: column; padding: 20px 18px; gap: 20px; overflow-y: auto; }
+
+    /* ── Cards ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+    }
+    .card-label { font-size: 10px; color: var(--muted); letter-spacing: 0.14em; text-transform: uppercase; margin-bottom: 14px; }
+
+    /* ── Timer ── */
+    .timer-card { display: flex; flex-direction: column; align-items: center; }
+    .mode-tabs { display: flex; gap: 4px; background: var(--surface2); border-radius: 10px; padding: 3px; margin-bottom: 22px; width: 100%; }
+    .mode-tab {
+      flex: 1; padding: 7px 4px; font-size: 12px; text-align: center;
+      border-radius: 8px; cursor: pointer; color: var(--muted);
+      border: none; background: none; font-family: 'DM Sans', sans-serif;
+      transition: all 0.2s; letter-spacing: 0.02em;
+    }
+    .mode-tab.active { background: var(--surface); color: var(--text); }
+
+    .timer-ring-wrap { position: relative; width: 160px; height: 160px; margin-bottom: 16px; }
+    .timer-ring-wrap svg { transform: rotate(-90deg); }
+    .ring-bg { fill: none; stroke: rgba(255,255,255,0.06); stroke-width: 3; }
+    .ring-fg { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; transition: stroke-dashoffset 1s linear, stroke 0.4s; }
+    .timer-num {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
+      font-family: 'Space Mono', monospace; font-size: 32px; font-weight: 700;
+      color: var(--text); letter-spacing: -0.03em;
+    }
+    .timer-sublabel { font-size: 11px; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 20px; }
+
+    .timer-btns { display: flex; align-items: center; gap: 14px; }
+    .btn-round {
+      border-radius: 50%; border: none; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: all 0.18s;
+    }
+    .btn-main { width: 50px; height: 50px; background: var(--accent); color: var(--bg); }
+    .btn-main:hover { transform: scale(1.07); background: #d4b47a; }
+    .btn-secondary { width: 38px; height: 38px; background: none; border: 1px solid var(--border) !important; border: none; color: var(--muted); }
+    .btn-secondary:hover { border-color: var(--accent) !important; color: var(--accent); }
+
+    /* ── Tasks ── */
+    .task-row { display: flex; gap: 8px; margin-bottom: 12px; }
+    .task-input {
+      flex: 1; background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 9px; padding: 9px 13px; font-size: 13px;
+      color: var(--text); font-family: 'DM Sans', sans-serif; outline: none;
+      transition: border-color 0.2s;
+    }
+    .task-input:focus { border-color: var(--accent); }
+    .task-input::placeholder { color: var(--muted); }
+    .btn-add {
+      width: 36px; height: 36px; border-radius: 9px; background: var(--accent);
+      border: none; cursor: pointer; color: var(--bg); font-size: 20px; font-weight: 300;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+      transition: background 0.2s;
+    }
+    .btn-add:hover { background: #d4b47a; }
+    .task-list { display: flex; flex-direction: column; gap: 7px; }
+    .task-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 9px 12px; border-radius: 9px;
+      background: var(--surface2); transition: opacity 0.3s;
+    }
+    .task-check {
+      width: 17px; height: 17px; border-radius: 50%;
+      border: 1.5px solid var(--muted); background: none;
+      cursor: pointer; flex-shrink: 0; transition: all 0.2s;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .task-check.done { background: var(--accent2); border-color: var(--accent2); }
+    .task-check.done::after { content: ''; display: block; width: 6px; height: 6px; border-radius: 50%; background: var(--bg); }
+    .task-text { font-size: 13px; flex: 1; }
+    .task-text.done { color: var(--muted); text-decoration: line-through; }
+    .task-del { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 16px; opacity: 0; transition: opacity 0.2s; padding: 2px 4px; }
+    .task-item:hover .task-del { opacity: 1; }
+
+    /* ── Music ── */
+    .music-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .track-info .track-name { font-size: 14px; font-weight: 500; margin-bottom: 2px; }
+    .track-info .track-artist { font-size: 12px; color: var(--muted); }
+    .waveform { display: flex; align-items: center; gap: 2px; height: 20px; }
+    .wave-bar { width: 3px; border-radius: 2px; background: var(--accent); animation: wave 0.9s ease-in-out infinite; }
+    .wave-bar:nth-child(1){ animation-delay: 0s; }
+    .wave-bar:nth-child(2){ animation-delay: 0.12s; }
+    .wave-bar:nth-child(3){ animation-delay: 0.24s; }
+    .wave-bar:nth-child(4){ animation-delay: 0.18s; }
+    .wave-bar:nth-child(5){ animation-delay: 0.06s; }
+    @keyframes wave { 0%,100%{height:3px} 50%{height:16px} }
+    .waveform.paused .wave-bar { animation-play-state: paused; height: 5px; opacity: 0.4; }
+
+    .music-btns { display: flex; align-items: center; gap: 10px; }
+    .btn-music { background: none; border: none; cursor: pointer; color: var(--muted); transition: color 0.2s; padding: 4px; display: flex; }
+    .btn-music:hover { color: var(--accent); }
+    .btn-play-music {
+      width: 36px; height: 36px; border-radius: 50%; background: var(--accent);
+      border: none; cursor: pointer; color: var(--bg);
+      display: flex; align-items: center; justify-content: center; transition: all 0.2s;
+    }
+    .btn-play-music:hover { background: #d4b47a; }
+
+    .vol-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+    .vol-label { font-size: 10px; color: var(--muted); letter-spacing: 0.1em; }
+    input[type=range] {
+      flex: 1; height: 3px; -webkit-appearance: none; appearance: none;
+      background: rgba(255,255,255,0.1); border-radius: 2px; outline: none;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 11px; height: 11px;
+      border-radius: 50%; background: var(--accent); cursor: pointer;
+    }
+
+    .ambience-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+    .amb-tag {
+      font-size: 11px; padding: 5px 11px; border-radius: 20px;
+      border: 1px solid var(--border); background: none; cursor: pointer;
+      color: var(--muted); transition: all 0.2s; font-family: 'DM Sans', sans-serif;
+    }
+    .amb-tag.active { border-color: var(--accent2); color: var(--accent2); background: rgba(126,184,164,0.08); }
+
+    /* ── Right panel ── */
+    .panel-label { font-size: 10px; color: var(--muted); letter-spacing: 0.14em; text-transform: uppercase; margin-bottom: 12px; }
+
+    .user-list { display: flex; flex-direction: column; gap: 10px; }
+    .user-item { display: flex; align-items: center; gap: 10px; }
+    .avatar {
+      width: 30px; height: 30px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 500; flex-shrink: 0;
+    }
+    .user-name { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .user-status { font-size: 10px; color: var(--muted); }
+    .online-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent2); flex-shrink: 0; }
+
+    .pom-section { border-top: 1px solid var(--border); padding-top: 16px; }
+    .pom-dots { display: flex; gap: 6px; margin-bottom: 10px; }
+    .pom-dot { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--muted); transition: all 0.3s; }
+    .pom-dot.done { background: var(--accent); border-color: var(--accent); }
+    .pom-dot.current { border-color: var(--accent); animation: pulse 1.5s ease-in-out infinite; }
+    .streak-text { font-size: 11px; color: var(--muted); }
+    .streak-text strong { color: var(--accent); font-weight: 500; }
+
+    .quotes-section { border-top: 1px solid var(--border); padding-top: 16px; }
+    .quote-text { font-size: 12px; color: var(--muted); line-height: 1.6; font-style: italic; }
+    .quote-author { font-size: 10px; color: rgba(255,255,255,0.2); margin-top: 6px; letter-spacing: 0.06em; }
+
+    /* ── Scrollbar ── */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    /* ── Responsive ── */
+    @media (max-width: 700px) {
+      .right-panel { display: none; }
+      .header-right .date-label { display: none; }
+    }
+    @media (max-width: 500px) {
+      .header { padding: 14px 18px; }
+      .center-panel { padding: 16px; gap: 12px; }
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+  <div class="noise"></div>
+  <div class="bg-orb orb1"></div>
+  <div class="bg-orb orb2"></div>
+  <div class="bg-orb orb3"></div>
+
+  <header class="header">
+    <div class="logo"><span>◈</span> FOCUS ROOM</div>
+    <div class="header-right">
+      <div class="live-badge">
+        <div class="status-dot"></div>
+        <span class="live-text" id="live-count">24名が今作業中</span>
+      </div>
+      <div class="date-label" id="date-label"></div>
+    </div>
+  </header>
+
+  <div class="main">
+    <div class="center-panel">
+
+      <!-- Timer -->
+      <div class="card timer-card">
+        <div class="mode-tabs" id="mode-tabs">
+          <button class="mode-tab active" onclick="setMode(this,'focus',25)">集中 25分</button>
+          <button class="mode-tab" onclick="setMode(this,'short',5)">休憩 5分</button>
+          <button class="mode-tab" onclick="setMode(this,'long',15)">長休憩 15分</button>
+        </div>
+        <div class="timer-ring-wrap">
+          <svg viewBox="0 0 160 160" width="160" height="160">
+            <circle class="ring-bg" cx="80" cy="80" r="72"/>
+            <circle class="ring-fg" id="ring" cx="80" cy="80" r="72"
+              stroke-dasharray="452.4" stroke-dashoffset="0"/>
+          </svg>
+          <div class="timer-num" id="timer-num">25:00</div>
+        </div>
+        <div class="timer-sublabel" id="timer-sublabel">集中タイム</div>
+        <div class="timer-btns">
+          <button class="btn-round btn-secondary" onclick="resetTimer()" title="リセット" style="border:1px solid var(--border);">
+            <svg width="15" height="15" fill="currentColor" viewBox="0 0 16 16"><path d="M8 3a5 5 0 1 0 4.546 2.914.5.5 0 0 1 .908-.417A6 6 0 1 1 8 2z"/><path d="M8 4.466V.534a.25.25 0 0 1 .41-.192l2.36 1.966c.12.1.12.284 0 .384L8.41 4.658A.25.25 0 0 1 8 4.466z"/></svg>
+          </button>
+          <button class="btn-round btn-main" id="start-btn" onclick="toggleTimer()">
+            <svg id="play-icon" width="20" height="20" fill="currentColor" viewBox="0 0 16 16"><path d="M10.804 8 5 4.633v6.734zm.792-.696a.802.802 0 0 1 0 1.392l-6.363 3.692C4.713 12.69 4 12.345 4 11.692V4.308c0-.653.713-.998 1.233-.696z"/></svg>
+          </button>
+          <button class="btn-round btn-secondary" onclick="skipSession()" title="スキップ" style="border:1px solid var(--border);">
+            <svg width="15" height="15" fill="currentColor" viewBox="0 0 16 16"><path d="M12.5 4a.5.5 0 0 0-1 0v3.248L5.233 3.612C4.713 3.31 4 3.655 4 4.308v7.384c0 .653.713.998 1.233.696L11.5 8.752V12a.5.5 0 0 0 1 0z"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Tasks -->
+      <div class="card">
+        <div class="card-label">今日のタスク</div>
+        <div class="task-row">
+          <input class="task-input" id="task-input" placeholder="タスクを追加... (Enterで追加)"
+            onkeydown="if(event.key==='Enter')addTask()"/>
+          <button class="btn-add" onclick="addTask()">+</button>
+        </div>
+        <div class="task-list" id="task-list"></div>
+      </div>
+
+      <!-- Music -->
+      <div class="card">
+        <div class="card-label">Now Playing</div>
+        <div class="music-top">
+          <div class="track-info">
+            <div class="track-name" id="track-name">Rainy Cafe</div>
+            <div class="track-artist" id="track-artist">Lo-fi Beats</div>
+          </div>
+          <div class="waveform paused" id="waveform">
+            <div class="wave-bar"></div><div class="wave-bar"></div>
+            <div class="wave-bar"></div><div class="wave-bar"></div>
+            <div class="wave-bar"></div>
+          </div>
+        </div>
+        <div class="music-btns">
+          <button class="btn-music" onclick="prevTrack()">
+            <svg width="18" height="18" fill="currentColor" viewBox="0 0 16 16"><path d="M4 4a.5.5 0 0 1 1 0v3.248l6.267-3.636C11.787 3.31 12.5 3.655 12.5 4.308v7.384c0 .653-.713.998-1.233.696L5 8.752V12a.5.5 0 0 1-1 0z"/></svg>
+          </button>
+          <button class="btn-play-music" id="music-btn" onclick="toggleMusic()">
+            <svg id="music-icon" width="15" height="15" fill="currentColor" viewBox="0 0 16 16"><path d="M10.804 8 5 4.633v6.734zm.792-.696a.802.802 0 0 1 0 1.392l-6.363 3.692C4.713 12.69 4 12.345 4 11.692V4.308c0-.653.713-.998 1.233-.696z"/></svg>
+          </button>
+          <button class="btn-music" onclick="nextTrack()">
+            <svg width="18" height="18" fill="currentColor" viewBox="0 0 16 16"><path d="M12.5 4a.5.5 0 0 0-1 0v3.248L5.233 3.612C4.713 3.31 4 3.655 4 4.308v7.384c0 .653.713.998 1.233.696L11.5 8.752V12a.5.5 0 0 0 1 0z"/></svg>
+          </button>
+        </div>
+        <div class="vol-row">
+          <span class="vol-label">VOL</span>
+          <input type="range" min="0" max="100" value="60"/>
+        </div>
+        <div class="ambience-tags">
+          <button class="amb-tag active" onclick="selectAmb(this)">🌧 雨音</button>
+          <button class="amb-tag" onclick="selectAmb(this)">☕ カフェ</button>
+          <button class="amb-tag" onclick="selectAmb(this)">🌿 森</button>
+          <button class="amb-tag" onclick="selectAmb(this)">🔥 暖炉</button>
+          <button class="amb-tag" onclick="selectAmb(this)">🌊 波</button>
+        </div>
+      </div>
+
+    </div><!-- /center-panel -->
+
+    <div class="right-panel">
+
+      <!-- Online users -->
+      <div>
+        <div class="panel-label">作業中の仲間</div>
+        <div class="user-list" id="user-list"></div>
+      </div>
+
+      <!-- Pomodoro progress -->
+      <div class="pom-section">
+        <div class="panel-label">今日の進捗</div>
+        <div class="pom-dots" id="pom-dots"></div>
+        <div class="streak-text">連続 <strong id="streak-num">3</strong> 日 🔥</div>
+      </div>
+
+      <!-- Quote -->
+      <div class="quotes-section">
+        <div class="panel-label">今日の一言</div>
+        <div class="quote-text" id="quote-text"></div>
+        <div class="quote-author" id="quote-author"></div>
+      </div>
+
+    </div><!-- /right-panel -->
+  </div>
+</div>
+
+<script>
+// ── Data ──────────────────────────────────────────────
+const TRACKS = [
+  { name: 'Rainy Cafe', artist: 'Lo-fi Beats' },
+  { name: 'Midnight Study', artist: 'Chillhop Music' },
+  { name: 'Tokyo Drift', artist: 'Lo-fi Japan' },
+  { name: 'Slow Morning', artist: 'Ambient Flow' },
+  { name: 'Coffee Shop Vibes', artist: 'Daily Chill' },
+  { name: 'After Midnight', artist: 'Lofi Girl' },
+  { name: 'Neon Rain', artist: 'City Sounds' },
+];
+
+const USERS = [
+  { name: 'hana_writes', status: '論文执筆中', color: '#a07eb8' },
+  { name: 'kento.dev', status: 'コーディング', color: '#7eb8a4' },
+  { name: 'mika.reads', status: '読書タイム', color: '#c9a96e' },
+  { name: 'ryusei98', status: '試験勉強', color: '#7890b8' },
+  { name: 'emi_design', status: 'デザイン中', color: '#b87e7e' },
+  { name: 'sota_music', status: '作曲中', color: '#8ab87e' },
+];
+
+const QUOTES = [
+  { text: '小さな進歩でも、昨日より前進している。', author: '— 名言' },
+  { text: '始めることが、成功への第一歩。', author: '— Mark Twain' },
+  { text: '集中力は筋肉のようなもの、鍛えるほど強くなる。', author: '— 名言' },
+  { text: '完璧を目指すより、まず終わらせることを目指せ。', author: '— Sheryl Sandberg' },
+  { text: '今日の努力が、明日の自分を作る。', author: '— 名言' },
+];
+
+const MODE_COLORS = { focus: '#c9a96e', short: '#7eb8a4', long: '#a07eb8' };
+const MODE_LABELS = { focus: '集中タイム', short: '短い休憩', long: '長い休憩' };
+
+// ── State ─────────────────────────────────────────────
+let timerInterval = null;
+let running = false;
+let secondsLeft = 25 * 60;
+let totalSeconds = 25 * 60;
+let currentMode = 'focus';
+let musicPlaying = false;
+let currentTrack = 0;
+let pomDone = 2;
+
+// ── Timer ─────────────────────────────────────────────
+function pad(n) { return String(n).padStart(2, '0'); }
+
+function updateTimerUI() {
+  const m = Math.floor(secondsLeft / 60);
+  const s = secondsLeft % 60;
+  document.getElementById('timer-num').textContent = pad(m) + ':' + pad(s);
+  document.title = pad(m) + ':' + pad(s) + ' — Focus Room';
+  const circ = 2 * Math.PI * 72;
+  const offset = circ * (1 - secondsLeft / totalSeconds);
+  document.getElementById('ring').style.strokeDashoffset = offset;
+}
+
+function toggleTimer() {
+  running = !running;
+  const btn = document.getElementById('start-btn');
+  btn.innerHTML = running
+    ? `<svg width="20" height="20" fill="currentColor" viewBox="0 0 16 16"><path d="M6 3.5a.5.5 0 0 1 .5.5v8a.5.5 0 0 1-1 0V4a.5.5 0 0 1 .5-.5zm4 0a.5.5 0 0 1 .5.5v8a.5.5 0 0 1-1 0V4a.5.5 0 0 1 .5-.5z"/></svg>`
+    : `<svg width="20" height="20" fill="currentColor" viewBox="0 0 16 16"><path d="M10.804 8 5 4.633v6.734zm.792-.696a.802.802 0 0 1 0 1.392l-6.363 3.692C4.713 12.69 4 12.345 4 11.692V4.308c0-.653.713-.998 1.233-.696z"/></svg>`;
+  if (running) {
+    timerInterval = setInterval(() => {
+      secondsLeft--;
+      if (secondsLeft <= 0) {
+        secondsLeft = 0;
+        clearInterval(timerInterval);
+        running = false;
+        if (currentMode === 'focus') { pomDone = Math.min(pomDone + 1, 4); renderPomDots(); }
+        document.getElementById('start-btn').innerHTML = `<svg width="20" height="20" fill="currentColor" viewBox="0 0 16 16"><path d="M10.804 8 5 4.633v6.734zm.792-.696a.802.802 0 0 1 0 1.392l-6.363 3.692C4.713 12.69 4 12.345 4 11.692V4.308c0-.653.713-.998 1.233-.696z"/></svg>`;
+        if (Notification.permission === 'granted') {
+          new Notification('Focus Room', { body: MODE_LABELS[currentMode] + ' 完了！', icon: '' });
+        }
+      }
+      updateTimerUI();
+    }, 1000);
+  } else {
+    clearInterval(timerInterval);
+  }
+}
+
+function setMode(el, mode, mins) {
+  clearInterval(timerInterval); running = false;
+  currentMode = mode;
+  secondsLeft = mins * 60;
+  totalSeconds = mins * 60;
+  document.getElementById('timer-sublabel').textContent = MODE_LABELS[mode];
+  document.getElementById('ring').style.stroke = MODE_COLORS[mode];
+  document.getElementById('start-btn').innerHTML = `<svg width="20" height="20" fill="currentColor" viewBox="0 0 16 16"><path d="M10.804 8 5 4.633v6.734zm.792-.696a.802.802 0 0 1 0 1.392l-6.363 3.692C4.713 12.69 4 12.345 4 11.692V4.308c0-.653.713-.998 1.233-.696z"/></svg>`;
+  document.querySelectorAll('.mode-tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  updateTimerUI();
+}
+
+function resetTimer() {
+  clearInterval(timerInterval); running = false; secondsLeft = totalSeconds;
+  document.getElementById('start-btn').innerHTML = `<svg width="20" height="20" fill="currentColor" viewBox="0 0 16 16"><path d="M10.804 8 5 4.633v6.734zm.792-.696a.802.802 0 0 1 0 1.392l-6.363 3.692C4.713 12.69 4 12.345 4 11.692V4.308c0-.653.713-.998 1.233-.696z"/></svg>`;
+  updateTimerUI();
+}
+
+function skipSession() {
+  clearInterval(timerInterval); running = false; secondsLeft = 0;
+  if (currentMode === 'focus') { pomDone = Math.min(pomDone + 1, 4); renderPomDots(); }
+  updateTimerUI();
+  document.getElementById('start-btn').innerHTML = `<svg width="20" height="20" fill="currentColor" viewBox="0 0 16 16"><path d="M10.804 8 5 4.633v6.734zm.792-.696a.802.802 0 0 1 0 1.392l-6.363 3.692C4.713 12.69 4 12.345 4 11.692V4.308c0-.653.713-.998 1.233-.696z"/></svg>`;
+}
+
+// ── Music ─────────────────────────────────────────────
+function toggleMusic() {
+  musicPlaying = !musicPlaying;
+  document.getElementById('waveform').classList.toggle('paused', !musicPlaying);
+  document.getElementById('music-btn').innerHTML = musicPlaying
+    ? `<svg width="15" height="15" fill="currentColor" viewBox="0 0 16 16"><path d="M6 3.5a.5.5 0 0 1 .5.5v8a.5.5 0 0 1-1 0V4a.5.5 0 0 1 .5-.5zm4 0a.5.5 0 0 1 .5.5v8a.5.5 0 0 1-1 0V4a.5.5 0 0 1 .5-.5z"/></svg>`
+    : `<svg width="15" height="15" fill="currentColor" viewBox="0 0 16 16"><path d="M10.804 8 5 4.633v6.734zm.792-.696a.802.802 0 0 1 0 1.392l-6.363 3.692C4.713 12.69 4 12.345 4 11.692V4.308c0-.653.713-.998 1.233-.696z"/></svg>`;
+}
+
+function prevTrack() { currentTrack = (currentTrack - 1 + TRACKS.length) % TRACKS.length; updateTrack(); }
+function nextTrack() { currentTrack = (currentTrack + 1) % TRACKS.length; updateTrack(); }
+function updateTrack() {
+  document.getElementById('track-name').textContent = TRACKS[currentTrack].name;
+  document.getElementById('track-artist').textContent = TRACKS[currentTrack].artist;
+}
+
+function selectAmb(el) {
+  document.querySelectorAll('.amb-tag').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+}
+
+// ── Tasks ─────────────────────────────────────────────
+function addTask() {
+  const input = document.getElementById('task-input');
+  const text = input.value.trim();
+  if (!text) return;
+  const id = 'task-' + Date.now();
+  const div = document.createElement('div');
+  div.className = 'task-item';
+  div.id = id;
+  div.innerHTML = `
+    <div class="task-check" onclick="toggleTask('${id}')"></div>
+    <div class="task-text">${text.replace(/</g,'&lt;')}</div>
+    <button class="task-del" onclick="deleteTask('${id}')">×</button>
+  `;
+  document.getElementById('task-list').appendChild(div);
+  input.value = '';
+  saveTasks();
+}
+
+function toggleTask(id) {
+  const item = document.getElementById(id);
+  item.querySelector('.task-check').classList.toggle('done');
+  item.querySelector('.task-text').classList.toggle('done');
+  saveTasks();
+}
+
+function deleteTask(id) {
+  const item = document.getElementById(id);
+  item.style.opacity = '0'; item.style.transform = 'translateX(10px)';
+  item.style.transition = 'all 0.2s';
+  setTimeout(() => { item.remove(); saveTasks(); }, 200);
+}
+
+function saveTasks() {
+  const tasks = [];
+  document.querySelectorAll('.task-item').forEach(item => {
+    tasks.push({
+      text: item.querySelector('.task-text').textContent,
+      done: item.querySelector('.task-check').classList.contains('done')
+    });
+  });
+  try { localStorage.setItem('focusroom_tasks', JSON.stringify(tasks)); } catch(e) {}
+}
+
+function loadTasks() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('focusroom_tasks') || '[]');
+    saved.forEach(t => {
+      const input = document.getElementById('task-input');
+      input.value = t.text;
+      addTask();
+      if (t.done) {
+        const items = document.querySelectorAll('.task-item');
+        const last = items[items.length - 1];
+        last.querySelector('.task-check').classList.add('done');
+        last.querySelector('.task-text').classList.add('done');
+      }
+    });
+    document.getElementById('task-input').value = '';
+  } catch(e) {}
+}
+
+// ── Pomodoro dots ──────────────────────────────────────
+function renderPomDots() {
+  const el = document.getElementById('pom-dots');
+  el.innerHTML = '';
+  for (let i = 0; i < 4; i++) {
+    const d = document.createElement('div');
+    d.className = 'pom-dot' + (i < pomDone ? ' done' : i === pomDone ? ' current' : '');
+    el.appendChild(d);
+  }
+}
+
+// ── Users ──────────────────────────────────────────────
+function renderUsers() {
+  const ul = document.getElementById('user-list');
+  USERS.forEach(u => {
+    const div = document.createElement('div');
+    div.className = 'user-item';
+    div.innerHTML = `
+      <div class="avatar" style="background:${u.color}22;color:${u.color};">${u.name[0].toUpperCase()}</div>
+      <div style="flex:1;min-width:0;">
+        <div class="user-name">${u.name}</div>
+        <div class="user-status">${u.status}</div>
+      </div>
+      <div class="online-dot"></div>
+    `;
+    ul.appendChild(div);
+  });
+}
+
+// ── Date ───────────────────────────────────────────────
+function updateDate() {
+  const now = new Date();
+  const opts = { month: 'long', day: 'numeric', weekday: 'short' };
+  document.getElementById('date-label').textContent = now.toLocaleDateString('ja-JP', opts);
+}
+
+// ── Quote ──────────────────────────────────────────────
+function renderQuote() {
+  const q = QUOTES[Math.floor(Math.random() * QUOTES.length)];
+  document.getElementById('quote-text').textContent = q.text;
+  document.getElementById('quote-author').textContent = q.author;
+}
+
+// ── Live count ─────────────────────────────────────────
+function updateLiveCount() {
+  const n = 18 + Math.floor(Math.random() * 15);
+  document.getElementById('live-count').textContent = n + '名が今作業中';
+}
+
+// ── Init ───────────────────────────────────────────────
+renderUsers();
+renderPomDots();
+updateTimerUI();
+updateDate();
+renderQuote();
+loadTasks();
+
+if (Notification.permission === 'default') Notification.requestPermission();
+
+setInterval(updateLiveCount, 20000);
+setInterval(updateDate, 60000);
+</script>
+</body>
+</html>
